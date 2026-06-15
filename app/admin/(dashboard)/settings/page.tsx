@@ -6,8 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getAdminSettings, saveSettings } from "@/features/settings/server";
 
-export default async function AdminSettingsPage() {
-  const settings = await getAdminSettings();
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ organization_id?: string }>;
+}) {
+  const params = searchParams ? await searchParams : undefined;
+  const selectedOrganizationId = params?.organization_id;
+  const settings = await getAdminSettings(selectedOrganizationId);
 
   return (
     <form action={saveSettings} className="space-y-6">
@@ -16,7 +22,7 @@ export default async function AdminSettingsPage() {
           <CardTitle>Organisasjon</CardTitle>
         </CardHeader>
         <CardContent>
-          <OrganizationField />
+          <OrganizationField value={selectedOrganizationId} />
         </CardContent>
       </Card>
       <Card>

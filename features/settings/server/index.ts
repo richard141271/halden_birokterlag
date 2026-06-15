@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { getAdminSession } from "@/lib/auth/session";
 import { getCurrentOrganizationId } from "@/lib/cms/site-context";
 import { resolveOrganizationWriteTarget } from "@/features/organizations/server";
 import {
@@ -9,6 +10,7 @@ import {
   getSupabaseServerClient,
   getSupabaseServerClientOrThrow,
 } from "@/lib/supabase/server";
+import { isUuid } from "@/lib/utils";
 
 const defaultSettings = {
   site_name: "Halden Birøkterlag",
@@ -30,9 +32,22 @@ const defaultSettings = {
   homepage_card_3_body: "",
 };
 
-export async function getPublicSettings() {
+async function resolveSettingsOrganizationId(requestedOrganizationId?: string) {
+  const session = await getAdminSession();
+
+  if (session?.role === "superadmin" && isUuid(requestedOrganizationId || "")) {
+    return requestedOrganizationId as string;
+  }
+
+  if (isUuid(session?.organizationId || "")) {
+    return session?.organizationId as string;
+  }
+
+  return getCurrentOrganizationId();
+}
+
+async function getSettingsForOrganization(organizationId: string) {
   const client = getSupabaseServerClient();
-  const organizationId = await getCurrentOrganizationId();
 
   if (!client) {
     return defaultSettings;
@@ -48,14 +63,25 @@ export async function getPublicSettings() {
     return defaultSettings;
   }
 
-  return data.reduce<Record<string, string>>((acc, item) => {
+  const saved = data.reduce<Record<string, string>>((acc, item) => {
     acc[item.key] = typeof item.value === "string" ? item.value : "";
     return acc;
   }, {});
+
+  return {
+    ...defaultSettings,
+    ...saved,
+  };
 }
 
-export async function getAdminSettings() {
-  return getPublicSettings();
+export async function getPublicSettings() {
+  const organizationId = await getCurrentOrganizationId();
+  return getSettingsForOrganization(organizationId);
+}
+
+export async function getAdminSettings(requestedOrganizationId?: string) {
+  const organizationId = await resolveSettingsOrganizationId(requestedOrganizationId);
+  return getSettingsForOrganization(organizationId);
 }
 
 export async function saveSettings(formData: FormData) {
@@ -115,5 +141,5 @@ export async function saveSettings(formData: FormData) {
   revalidatePath("/galleri");
   revalidatePath("/kontakt");
   revalidatePath("/admin/settings");
-  redirect("/admin/settings");
+  redirect(`/admin/settings?organization_id=${organizationId}`);
 }
