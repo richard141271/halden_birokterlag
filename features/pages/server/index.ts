@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getCurrentOrganizationId } from "@/lib/cms/site-context";
+import { getCurrentOrganizationId, getCurrentSiteKey } from "@/lib/cms/site-context";
 import { resolveOrganizationWriteTarget } from "@/features/organizations/server";
 import {
   assertSupabaseWrite,
@@ -104,7 +104,7 @@ function mergePagesWithDefaults(rows: PageRecord[], siteKey: string) {
 export async function getPublicPages() {
   const client = getSupabaseServerClient();
   const organizationId = await getCurrentOrganizationId();
-  const siteKey = await resolveOrganizationWriteTarget().then((target) => target.siteKey);
+  const siteKey = await getCurrentSiteKey();
 
   if (!client) {
     return getDefaultPages(siteKey);
@@ -134,7 +134,7 @@ export async function getPageBySlug(slug: string) {
 export async function getEditablePages() {
   const client = getSupabaseServerClient();
   const organizationId = await getCurrentOrganizationId();
-  const siteKey = await resolveOrganizationWriteTarget().then((target) => target.siteKey);
+  const siteKey = await getCurrentSiteKey();
 
   if (!client) {
     return getDefaultPages(siteKey);
